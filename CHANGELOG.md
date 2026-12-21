@@ -3,6 +3,20 @@
 Cada versión se publica con su etiqueta (`vX.Y.Z`); los módulos la adoptan subiendo la
 etiqueta en su `package.json`. Detalle y ejemplos de uso en el README.
 
+## 0.8.0 — 21/12/2026
+
+Aditivo: «💡 Mejoras» acepta varias capturas por mensaje (pedido de Carlos Laime: «que se puedan
+enviar más de un archivo por mensaje»; Eduardo: «sí»).
+
+- `SugerenciaModal`: el campo de captura es `multiple`, suma hasta 5 imágenes (de a una o varias
+  juntas) y lista cada una con «Quitar». Texto: «Hasta 5 imágenes PNG, JPG o WEBP, de hasta 4 MB
+  cada una.»
+- Payload: la primera sigue en `captura_b64` / `captura_nombre` / `captura_tipo` (un servidor que no
+  conoce lo nuevo recibe lo mismo que antes); las demás van en `adjuntos: [{ b64, nombre, tipo }]`.
+  Nuevos `SUGERENCIA_MAX_ARCHIVOS` (5), `SUGERENCIA_MAX_TOTAL` (10 MB) y el tipo `SugerenciaAdjunto`.
+- `validarSugerencia` acepta `capturas` (lista) además de `captura`; nombra el archivo que falla.
+- `npm test`: 1 prueba nueva y 2 comprobaciones más del modal (62 en total).
+
 ## 0.7.0 — 03/11/2026
 
 Aditivo: nada cambia en un módulo hasta que guarde los accesos al entrar por SSO.

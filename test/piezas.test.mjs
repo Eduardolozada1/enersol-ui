@@ -11,7 +11,9 @@ import {
   GuiaBoton,
   GuiaPanel,
   MessagesBell,
+  SUGERENCIA_MAX_ARCHIVOS,
   SUGERENCIA_MAX_BYTES,
+  SUGERENCIA_MAX_TOTAL,
   SugerenciaBoton,
   SugerenciaModal,
   conNegritas,
@@ -191,6 +193,31 @@ test("validarSugerencia: mínimo 5 letras, tope de 4 MB y solo PNG/JPG/WEBP", ()
   assert.equal(validarSugerencia({ descripcion: "Anda lento", captura: { size: 2 * 1024 * 1024 + 1 } }, 2 * 1024 * 1024), "La captura pesa más de 2 MB.");
 });
 
+test("validarSugerencia: varias capturas, hasta 5 y 10 MB entre todas", () => {
+  const MB = 1024 * 1024;
+  assert.equal(SUGERENCIA_MAX_ARCHIVOS, 5);
+  assert.equal(SUGERENCIA_MAX_TOTAL, 10 * MB);
+  const png = (size, name) => ({ size, type: "image/png", name });
+  assert.equal(validarSugerencia({ descripcion: "Anda lento", capturas: [png(MB, "a.png"), png(MB, "b.png")] }), null);
+  assert.equal(validarSugerencia({ descripcion: "Anda lento", capturas: [] }), null);
+  assert.match(
+    validarSugerencia({ descripcion: "Anda lento", capturas: Array.from({ length: 6 }, (_, i) => png(10, `${i}.png`)) }),
+    /Hasta 5 capturas/,
+  );
+  assert.match(
+    validarSugerencia({ descripcion: "Anda lento", capturas: [png(10, "a.png"), { size: 10, type: "application/pdf", name: "costos.pdf" }] }),
+    /«costos\.pdf».*PNG, JPG o WEBP/,
+  );
+  assert.match(
+    validarSugerencia({ descripcion: "Anda lento", capturas: [png(10, "a.png"), png(4 * MB + 1, "grande.png")] }),
+    /«grande\.png» pesa más de 4 MB/,
+  );
+  assert.equal(
+    validarSugerencia({ descripcion: "Anda lento", capturas: [png(4 * MB, "a"), png(4 * MB, "b"), png(3 * MB, "c")] }),
+    "Las capturas juntas pesan más de 10 MB.",
+  );
+});
+
 test("SugerenciaBoton: botón del encabezado y fila del menú ☰", () => {
   const boton = html(h(SugerenciaBoton, { onEnviar: async () => {} }));
   assert.match(boton, /title="Mandar una mejora o reportar un error"/);
@@ -206,6 +233,8 @@ test("SugerenciaModal: tipo, texto, captura (solo imágenes) y botones; error en
   assert.match(s, /aria-pressed="true"[^>]*>💡 Mejora/);
   assert.match(s, /🐞 Error/);
   assert.match(s, /accept="image\/png,image\/jpeg,image\/webp"/);
+  assert.match(s, /multiple=""/);
+  assert.match(s, /Hasta 5 imágenes/);
   assert.match(s, /Cancelar/);
   assert.match(s, />Enviar</);
   assert.doesNotMatch(s, /blue|sky-|indigo/);

@@ -36,13 +36,15 @@ export type { ErrorPantalla, ReporteErrores, ReporteErroresOpciones } from "./re
 export { EVENTO_ABRIR_MENSAJES, MessagesBell, rutasMensajes, textoContador } from "./MessagesBell";
 export type { MensajesApi, MensajesHilo, MensajesMensaje, MensajesPersona, MessagesBellProps } from "./MessagesBell";
 export {
+  SUGERENCIA_MAX_ARCHIVOS,
   SUGERENCIA_MAX_BYTES,
+  SUGERENCIA_MAX_TOTAL,
   SUGERENCIA_TIPOS_CAPTURA,
   SugerenciaBoton,
   SugerenciaModal,
   validarSugerencia,
 } from "./Sugerencia";
-export type { SugerenciaEnviar, SugerenciaPayload, SugerenciaTipo } from "./Sugerencia";
+export type { SugerenciaAdjunto, SugerenciaEnviar, SugerenciaPayload, SugerenciaTipo } from "./Sugerencia";
 export {
   GuiaBoton,
   GuiaContenido,
