@@ -1793,21 +1793,31 @@ function ChatView({
   ] });
 }
 var SUGERENCIA_MAX_BYTES = 4 * 1024 * 1024;
+var SUGERENCIA_MAX_ARCHIVOS = 5;
+var SUGERENCIA_MAX_TOTAL = 10 * 1024 * 1024;
 var SUGERENCIA_TIPOS_CAPTURA = ["image/png", "image/jpeg", "image/webp"];
 var MINIMO_DESCRIPCION = 5;
+var mbTexto = (bytes) => String(Math.round(bytes / (1024 * 1024) * 10) / 10).replace(".", ",");
 function validarSugerencia(datos, maxBytes = SUGERENCIA_MAX_BYTES) {
   if (datos.descripcion.trim().length < MINIMO_DESCRIPCION) {
     return `Contanos un poco m\xE1s (m\xEDnimo ${MINIMO_DESCRIPCION} caracteres).`;
   }
-  const c = datos.captura;
-  if (c) {
+  const lista = [...datos.captura ? [datos.captura] : [], ...datos.capturas ?? []];
+  if (lista.length > SUGERENCIA_MAX_ARCHIVOS) {
+    return `Hasta ${SUGERENCIA_MAX_ARCHIVOS} capturas por mensaje.`;
+  }
+  const varias = lista.length > 1;
+  for (const c of lista) {
+    const cual = varias && c.name ? `\xAB${c.name}\xBB` : "La captura";
     if (c.type && !SUGERENCIA_TIPOS_CAPTURA.includes(c.type)) {
-      return "La captura tiene que ser una imagen PNG, JPG o WEBP.";
+      return `${cual} tiene que ser una imagen PNG, JPG o WEBP.`;
     }
     if (c.size > maxBytes) {
-      const mb = Math.round(maxBytes / (1024 * 1024) * 10) / 10;
-      return `La captura pesa m\xE1s de ${String(mb).replace(".", ",")} MB.`;
+      return `${cual} pesa m\xE1s de ${mbTexto(maxBytes)} MB.`;
     }
+  }
+  if (varias && lista.reduce((t, c) => t + c.size, 0) > SUGERENCIA_MAX_TOTAL) {
+    return `Las capturas juntas pesan m\xE1s de ${mbTexto(SUGERENCIA_MAX_TOTAL)} MB.`;
   }
   return null;
 }
@@ -1872,7 +1882,7 @@ function SugerenciaModal({
 }) {
   const [tipo, setTipo] = useState("mejora");
   const [descripcion, setDescripcion] = useState("");
-  const [archivo, setArchivo] = useState(null);
+  const [archivos, setArchivos] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [listo, setListo] = useState(false);
@@ -1882,14 +1892,14 @@ function SugerenciaModal({
     if (!open) return;
     setTipo("mejora");
     setDescripcion("");
-    setArchivo(null);
+    setArchivos([]);
     setError(null);
     setListo(false);
     setBusy(false);
   }, [open]);
   async function enviar() {
     if (busy) return;
-    const problema = validarSugerencia({ descripcion, captura: archivo }, maxBytes);
+    const problema = validarSugerencia({ descripcion, capturas: archivos }, maxBytes);
     if (problema) {
       setError(problema);
       return;
@@ -1897,14 +1907,16 @@ function SugerenciaModal({
     setBusy(true);
     setError(null);
     try {
-      const captura = archivo ? await leerComoBase64(archivo) : null;
+      const leidas = await Promise.all(archivos.map(leerComoBase64));
+      const [primera, ...demas] = archivos;
       await onEnviar({
         tipo,
         descripcion: descripcion.trim(),
         url: url ?? pantallaActual(),
-        captura_b64: captura,
-        captura_nombre: archivo?.name ?? null,
-        captura_tipo: archivo?.type || null
+        captura_b64: leidas[0] ?? null,
+        captura_nombre: primera?.name ?? null,
+        captura_tipo: primera?.type || null,
+        adjuntos: demas.map((f, i) => ({ b64: leidas[i + 1], nombre: f.name || null, tipo: f.type || null }))
       });
       setListo(true);
     } catch (e) {
@@ -1947,21 +1959,44 @@ function SugerenciaModal({
       )
     ] }),
     /* @__PURE__ */ jsxs("div", { children: [
-      /* @__PURE__ */ jsx("label", { htmlFor: idArchivo, className: "block text-[13px] text-ink", children: "Captura de pantalla (opcional)" }),
-      /* @__PURE__ */ jsx(
+      /* @__PURE__ */ jsx("label", { htmlFor: idArchivo, className: "block text-[13px] text-ink", children: "Capturas de pantalla (opcional)" }),
+      archivos.length < SUGERENCIA_MAX_ARCHIVOS && /* @__PURE__ */ jsx(
         "input",
         {
           id: idArchivo,
           type: "file",
+          multiple: true,
           accept: SUGERENCIA_TIPOS_CAPTURA.join(","),
           className: "mt-1 block w-full text-[13px] text-subtle sm:text-[12px]",
-          onChange: (e) => setArchivo(e.target.files?.[0] ?? null)
+          onChange: (e) => {
+            const todos = [...archivos, ...Array.from(e.target.files ?? [])];
+            setArchivos(todos.slice(0, SUGERENCIA_MAX_ARCHIVOS));
+            setError(
+              todos.length > SUGERENCIA_MAX_ARCHIVOS ? `Hasta ${SUGERENCIA_MAX_ARCHIVOS} capturas por mensaje: quedaron las primeras ${SUGERENCIA_MAX_ARCHIVOS}.` : null
+            );
+            e.target.value = "";
+          }
         }
       ),
+      archivos.length > 0 && /* @__PURE__ */ jsx("ul", { className: "mt-2 space-y-1", "aria-label": "Capturas elegidas", children: archivos.map((f, i) => /* @__PURE__ */ jsxs("li", { className: "flex items-center justify-between gap-2 rounded-md border border-line px-2 py-1 text-[13px] text-ink", children: [
+        /* @__PURE__ */ jsx("span", { className: "min-w-0 truncate", children: f.name || `Captura ${i + 1}` }),
+        /* @__PURE__ */ jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => setArchivos((antes) => antes.filter((_, j) => j !== i)),
+            className: "shrink-0 text-[12px] font-medium text-subtle hover:text-brand-fg [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:px-2",
+            "aria-label": `Quitar ${f.name || `captura ${i + 1}`}`,
+            children: "Quitar"
+          }
+        )
+      ] }, `${f.name}-${i}`)) }),
       /* @__PURE__ */ jsxs("p", { className: "mt-1 text-[12px] text-subtle sm:text-[11px]", children: [
-        "PNG, JPG o WEBP, hasta ",
+        "Hasta ",
+        SUGERENCIA_MAX_ARCHIVOS,
+        " im\xE1genes PNG, JPG o WEBP, de hasta ",
         Math.round(maxBytes / (1024 * 1024)),
-        " MB."
+        " MB cada una."
       ] })
     ] }),
     error && /* @__PURE__ */ jsx("p", { role: "alert", className: "text-[13px] text-rojo-600", children: error }),
@@ -2174,4 +2209,4 @@ function GuiaBoton({
   ] });
 }
 
-export { AppHeader, AppsMenu, Badge, Button, Card, CardBody, CardHeader, CenteredSpinner, CollapsibleCard, ConfirmDialog, DOMINIO_ENERSOL, DataTable, EVENTO_ABRIR_MENSAJES, EmptyState, GuiaBoton, GuiaContenido, GuiaPanel, HUB_URL, IconoGuia, Input, Logo, MODULOS_ENERSOL, MessagesBell, MobileMenu, MobileMenuSection, Modal, PageHeader, Pagination, SUGERENCIA_MAX_BYTES, SUGERENCIA_TIPOS_CAPTURA, Select, Spinner, SugerenciaBoton, SugerenciaModal, accesosDelMenu, accesosDelTicket, accesosGuardados, cn, conNegritas, crearReporteErrores, destinoSeguro, groupAppHeaderItems, guardarAccesosDelTicket, guiasPorRuta, iniciarSondeo, instalarReporteErrores, isAppHeaderItemActive, mobileMenuItemClass, modulosVisibles, normalizarRuta, olvidarAccesos, paginationRange, partirNegritas, rutaEmpieza, rutaInterna, rutasMensajes, safeHref, textoContador, useConfirm, useSondeo, validarSugerencia };
+export { AppHeader, AppsMenu, Badge, Button, Card, CardBody, CardHeader, CenteredSpinner, CollapsibleCard, ConfirmDialog, DOMINIO_ENERSOL, DataTable, EVENTO_ABRIR_MENSAJES, EmptyState, GuiaBoton, GuiaContenido, GuiaPanel, HUB_URL, IconoGuia, Input, Logo, MODULOS_ENERSOL, MessagesBell, MobileMenu, MobileMenuSection, Modal, PageHeader, Pagination, SUGERENCIA_MAX_ARCHIVOS, SUGERENCIA_MAX_BYTES, SUGERENCIA_MAX_TOTAL, SUGERENCIA_TIPOS_CAPTURA, Select, Spinner, SugerenciaBoton, SugerenciaModal, accesosDelMenu, accesosDelTicket, accesosGuardados, cn, conNegritas, crearReporteErrores, destinoSeguro, groupAppHeaderItems, guardarAccesosDelTicket, guiasPorRuta, iniciarSondeo, instalarReporteErrores, isAppHeaderItemActive, mobileMenuItemClass, modulosVisibles, normalizarRuta, olvidarAccesos, paginationRange, partirNegritas, rutaEmpieza, rutaInterna, rutasMensajes, safeHref, textoContador, useConfirm, useSondeo, validarSugerencia };

@@ -545,7 +545,15 @@ type MessagesBellProps = {
 declare function MessagesBell({ api: apiProp, selfEmail, prefijo, pollMs, enMenu, pantallaCompletaHasta, ocultarSiFalla, dominioEnlaces, className, }: MessagesBellProps): react.JSX.Element | null;
 
 type SugerenciaTipo = "mejora" | "error";
-/** Lo que espera `POST /sugerencias` (Hub y módulos). */
+/** Una captura más, además de la primera (`captura_*`). */
+type SugerenciaAdjunto = {
+    /** data URL («data:image/png;base64,…»). */
+    b64: string;
+    nombre: string | null;
+    tipo: string | null;
+};
+/** Lo que espera `POST /sugerencias` (Hub y módulos). La primera captura va en `captura_*`, como
+ *  siempre (así un servidor que todavía no conoce `adjuntos` la guarda igual); las demás, en `adjuntos`. */
 type SugerenciaPayload = {
     tipo: SugerenciaTipo;
     descripcion: string;
@@ -555,18 +563,28 @@ type SugerenciaPayload = {
     captura_b64: string | null;
     captura_nombre: string | null;
     captura_tipo: string | null;
+    /** De la segunda captura en adelante (hasta `SUGERENCIA_MAX_ARCHIVOS - 1`). */
+    adjuntos: SugerenciaAdjunto[];
 };
-/** Tope de la captura: 4 MB (el Hub rechaza lo que pase de ahí). */
+/** Tope de cada captura: 4 MB (el Hub rechaza lo que pase de ahí). */
 declare const SUGERENCIA_MAX_BYTES: number;
+/** Cuántas capturas por mensaje. */
+declare const SUGERENCIA_MAX_ARCHIVOS = 5;
+/** Tope de todas las capturas juntas: 10 MB (el Hub rechaza lo que pase de ahí). */
+declare const SUGERENCIA_MAX_TOTAL: number;
 /** Formatos de captura que acepta el Hub. */
 declare const SUGERENCIA_TIPOS_CAPTURA: readonly ["image/png", "image/jpeg", "image/webp"];
-/** Valida antes de mandar. Devuelve el mensaje de error (en español) o null si está bien. */
+type ArchivoAValidar = {
+    size: number;
+    type?: string;
+    name?: string;
+};
+/** Valida antes de mandar. Devuelve el mensaje de error (en español) o null si está bien.
+ *  Acepta una captura (`captura`, como antes) o varias (`capturas`). */
 declare function validarSugerencia(datos: {
     descripcion: string;
-    captura?: {
-        size: number;
-        type?: string;
-    } | null;
+    captura?: ArchivoAValidar | null;
+    capturas?: ArchivoAValidar[] | null;
 }, maxBytes?: number): string | null;
 type SugerenciaEnviar = (payload: SugerenciaPayload) => unknown;
 /** Botón «💡 Mejoras» + su modal. `variante="boton"` va en el encabezado de escritorio;
@@ -670,4 +688,4 @@ declare function GuiaBoton({ variante, className, ocultarEn, open: openProp, onO
     sinBoton?: boolean;
 }): react.JSX.Element | null;
 
-export { AppHeader, type AppHeaderBreakpoint, type AppHeaderIndicador, type AppHeaderItem, type AppHeaderLinkProps, AppsMenu, Badge, type BadgeTone, Button, type ButtonSize, type ButtonVariant, Card, CardBody, CardHeader, CenteredSpinner, CollapsibleCard, type Column, ConfirmDialog, type ConfirmOptions, type ConfirmReason, type ConfirmResult, type ConfirmTone, DOMINIO_ENERSOL, DataTable, EVENTO_ABRIR_MENSAJES, EmptyState, type ErrorPantalla, type Guia, GuiaBoton, GuiaContenido, GuiaPanel, type GuiaPanelProps, HUB_URL, IconoGuia, Input, Logo, type LogoVariant, MODULOS_ENERSOL, type MensajesApi, type MensajesHilo, type MensajesMensaje, type MensajesPersona, MessagesBell, type MessagesBellProps, MobileMenu, MobileMenuSection, Modal, type ModuloEnersol, PageHeader, Pagination, type PaginationRange, type ReporteErrores, type ReporteErroresOpciones, SUGERENCIA_MAX_BYTES, SUGERENCIA_TIPOS_CAPTURA, Select, type SondeoOpciones, Spinner, SugerenciaBoton, type SugerenciaEnviar, SugerenciaModal, type SugerenciaPayload, type SugerenciaTipo, accesosDelMenu, accesosDelTicket, accesosGuardados, cn, conNegritas, crearReporteErrores, destinoSeguro, groupAppHeaderItems, guardarAccesosDelTicket, guiasPorRuta, iniciarSondeo, instalarReporteErrores, isAppHeaderItemActive, mobileMenuItemClass, modulosVisibles, normalizarRuta, olvidarAccesos, paginationRange, partirNegritas, rutaEmpieza, rutaInterna, rutasMensajes, safeHref, textoContador, useConfirm, useSondeo, validarSugerencia };
+export { AppHeader, type AppHeaderBreakpoint, type AppHeaderIndicador, type AppHeaderItem, type AppHeaderLinkProps, AppsMenu, Badge, type BadgeTone, Button, type ButtonSize, type ButtonVariant, Card, CardBody, CardHeader, CenteredSpinner, CollapsibleCard, type Column, ConfirmDialog, type ConfirmOptions, type ConfirmReason, type ConfirmResult, type ConfirmTone, DOMINIO_ENERSOL, DataTable, EVENTO_ABRIR_MENSAJES, EmptyState, type ErrorPantalla, type Guia, GuiaBoton, GuiaContenido, GuiaPanel, type GuiaPanelProps, HUB_URL, IconoGuia, Input, Logo, type LogoVariant, MODULOS_ENERSOL, type MensajesApi, type MensajesHilo, type MensajesMensaje, type MensajesPersona, MessagesBell, type MessagesBellProps, MobileMenu, MobileMenuSection, Modal, type ModuloEnersol, PageHeader, Pagination, type PaginationRange, type ReporteErrores, type ReporteErroresOpciones, SUGERENCIA_MAX_ARCHIVOS, SUGERENCIA_MAX_BYTES, SUGERENCIA_MAX_TOTAL, SUGERENCIA_TIPOS_CAPTURA, Select, type SondeoOpciones, Spinner, type SugerenciaAdjunto, SugerenciaBoton, type SugerenciaEnviar, SugerenciaModal, type SugerenciaPayload, type SugerenciaTipo, accesosDelMenu, accesosDelTicket, accesosGuardados, cn, conNegritas, crearReporteErrores, destinoSeguro, groupAppHeaderItems, guardarAccesosDelTicket, guiasPorRuta, iniciarSondeo, instalarReporteErrores, isAppHeaderItemActive, mobileMenuItemClass, modulosVisibles, normalizarRuta, olvidarAccesos, paginationRange, partirNegritas, rutaEmpieza, rutaInterna, rutasMensajes, safeHref, textoContador, useConfirm, useSondeo, validarSugerencia };

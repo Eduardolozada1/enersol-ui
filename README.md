@@ -185,9 +185,13 @@ const mensajesApi: MensajesApi = {
 ```
 
 `onEnviar` recibe `{ tipo: "mejora" | "error", descripcion, url, captura_b64, captura_nombre,
-captura_tipo }`; si rechaza, el `message` del error se muestra en el modal. Valida antes de
-mandar (`validarSugerencia`): mínimo 5 letras, captura PNG/JPG/WEBP de hasta 4 MB
-(`SUGERENCIA_MAX_BYTES`). `textoGracias` cambia el mensaje final.
+captura_tipo, adjuntos }`; si rechaza, el `message` del error se muestra en el modal. Desde la
+0.8.0 se pueden mandar **hasta 5 capturas** (`SUGERENCIA_MAX_ARCHIVOS`): la primera va en
+`captura_*`, como siempre, y las demás en `adjuntos` (`[{ b64, nombre, tipo }]`, vacío si hay
+una o ninguna). Un módulo cuyo servidor todavía no reenvía `adjuntos` sigue mandando la primera.
+Valida antes de mandar (`validarSugerencia`): mínimo 5 letras, cada captura PNG/JPG/WEBP de
+hasta 4 MB (`SUGERENCIA_MAX_BYTES`) y todas juntas hasta 10 MB (`SUGERENCIA_MAX_TOTAL`).
+`textoGracias` cambia el mensaje final.
 
 ### `GuiaBoton` / `GuiaPanel` — botón ❓
 

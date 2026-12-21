@@ -4,12 +4,22 @@ import { mobileMenuItemClass } from "./MobileMenu";
 import { Button, Modal } from "./primitives";
 
 // «💡 Mejoras»: el botón al lado del nombre del usuario en todos los módulos (pedido de Eduardo
-// 2026-09-16). Manda tipo, descripción, la pantalla actual y una captura opcional. El paquete
-// no conoce la API: el Hub la manda directo y cada módulo a su backend, que la reenvía al Hub.
+// 2026-09-16). Manda tipo, descripción, la pantalla actual y capturas opcionales (hasta 5 desde el
+// 21/12/2026, mejora de Carlos Laime: «que se puedan enviar más de un archivo por mensaje»). El
+// paquete no conoce la API: el Hub la manda directo y cada módulo a su backend, que la reenvía al Hub.
 
 export type SugerenciaTipo = "mejora" | "error";
 
-/** Lo que espera `POST /sugerencias` (Hub y módulos). */
+/** Una captura más, además de la primera (`captura_*`). */
+export type SugerenciaAdjunto = {
+  /** data URL («data:image/png;base64,…»). */
+  b64: string;
+  nombre: string | null;
+  tipo: string | null;
+};
+
+/** Lo que espera `POST /sugerencias` (Hub y módulos). La primera captura va en `captura_*`, como
+ *  siempre (así un servidor que todavía no conoce `adjuntos` la guarda igual); las demás, en `adjuntos`. */
 export type SugerenciaPayload = {
   tipo: SugerenciaTipo;
   descripcion: string;
@@ -19,31 +29,49 @@ export type SugerenciaPayload = {
   captura_b64: string | null;
   captura_nombre: string | null;
   captura_tipo: string | null;
+  /** De la segunda captura en adelante (hasta `SUGERENCIA_MAX_ARCHIVOS - 1`). */
+  adjuntos: SugerenciaAdjunto[];
 };
 
-/** Tope de la captura: 4 MB (el Hub rechaza lo que pase de ahí). */
+/** Tope de cada captura: 4 MB (el Hub rechaza lo que pase de ahí). */
 export const SUGERENCIA_MAX_BYTES = 4 * 1024 * 1024;
+/** Cuántas capturas por mensaje. */
+export const SUGERENCIA_MAX_ARCHIVOS = 5;
+/** Tope de todas las capturas juntas: 10 MB (el Hub rechaza lo que pase de ahí). */
+export const SUGERENCIA_MAX_TOTAL = 10 * 1024 * 1024;
 /** Formatos de captura que acepta el Hub. */
 export const SUGERENCIA_TIPOS_CAPTURA = ["image/png", "image/jpeg", "image/webp"] as const;
 const MINIMO_DESCRIPCION = 5;
 
-/** Valida antes de mandar. Devuelve el mensaje de error (en español) o null si está bien. */
+type ArchivoAValidar = { size: number; type?: string; name?: string };
+
+const mbTexto = (bytes: number) => String(Math.round((bytes / (1024 * 1024)) * 10) / 10).replace(".", ",");
+
+/** Valida antes de mandar. Devuelve el mensaje de error (en español) o null si está bien.
+ *  Acepta una captura (`captura`, como antes) o varias (`capturas`). */
 export function validarSugerencia(
-  datos: { descripcion: string; captura?: { size: number; type?: string } | null },
+  datos: { descripcion: string; captura?: ArchivoAValidar | null; capturas?: ArchivoAValidar[] | null },
   maxBytes: number = SUGERENCIA_MAX_BYTES,
 ): string | null {
   if (datos.descripcion.trim().length < MINIMO_DESCRIPCION) {
     return `Contanos un poco más (mínimo ${MINIMO_DESCRIPCION} caracteres).`;
   }
-  const c = datos.captura;
-  if (c) {
+  const lista = [...(datos.captura ? [datos.captura] : []), ...(datos.capturas ?? [])];
+  if (lista.length > SUGERENCIA_MAX_ARCHIVOS) {
+    return `Hasta ${SUGERENCIA_MAX_ARCHIVOS} capturas por mensaje.`;
+  }
+  const varias = lista.length > 1;
+  for (const c of lista) {
+    const cual = varias && c.name ? `«${c.name}»` : "La captura";
     if (c.type && !(SUGERENCIA_TIPOS_CAPTURA as readonly string[]).includes(c.type)) {
-      return "La captura tiene que ser una imagen PNG, JPG o WEBP.";
+      return `${cual} tiene que ser una imagen PNG, JPG o WEBP.`;
     }
     if (c.size > maxBytes) {
-      const mb = Math.round((maxBytes / (1024 * 1024)) * 10) / 10;
-      return `La captura pesa más de ${String(mb).replace(".", ",")} MB.`;
+      return `${cual} pesa más de ${mbTexto(maxBytes)} MB.`;
     }
+  }
+  if (varias && lista.reduce((t, c) => t + c.size, 0) > SUGERENCIA_MAX_TOTAL) {
+    return `Las capturas juntas pesan más de ${mbTexto(SUGERENCIA_MAX_TOTAL)} MB.`;
   }
   return null;
 }
@@ -130,7 +158,7 @@ export function SugerenciaModal({
 }) {
   const [tipo, setTipo] = useState<SugerenciaTipo>("mejora");
   const [descripcion, setDescripcion] = useState("");
-  const [archivo, setArchivo] = useState<File | null>(null);
+  const [archivos, setArchivos] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [listo, setListo] = useState(false);
@@ -142,7 +170,7 @@ export function SugerenciaModal({
     if (!open) return;
     setTipo("mejora");
     setDescripcion("");
-    setArchivo(null);
+    setArchivos([]);
     setError(null);
     setListo(false);
     setBusy(false);
@@ -150,7 +178,7 @@ export function SugerenciaModal({
 
   async function enviar() {
     if (busy) return;
-    const problema = validarSugerencia({ descripcion, captura: archivo }, maxBytes);
+    const problema = validarSugerencia({ descripcion, capturas: archivos }, maxBytes);
     if (problema) {
       setError(problema);
       return;
@@ -158,14 +186,16 @@ export function SugerenciaModal({
     setBusy(true);
     setError(null);
     try {
-      const captura = archivo ? await leerComoBase64(archivo) : null;
+      const leidas = await Promise.all(archivos.map(leerComoBase64));
+      const [primera, ...demas] = archivos;
       await onEnviar({
         tipo,
         descripcion: descripcion.trim(),
         url: url ?? pantallaActual(),
-        captura_b64: captura,
-        captura_nombre: archivo?.name ?? null,
-        captura_tipo: archivo?.type || null,
+        captura_b64: leidas[0] ?? null,
+        captura_nombre: primera?.name ?? null,
+        captura_tipo: primera?.type || null,
+        adjuntos: demas.map((f, i) => ({ b64: leidas[i + 1], nombre: f.name || null, tipo: f.type || null })),
       });
       setListo(true);
     } catch (e) {
@@ -220,16 +250,48 @@ export function SugerenciaModal({
           </div>
           <div>
             <label htmlFor={idArchivo} className="block text-[13px] text-ink">
-              Captura de pantalla (opcional)
+              Capturas de pantalla (opcional)
             </label>
-            <input
-              id={idArchivo}
-              type="file"
-              accept={SUGERENCIA_TIPOS_CAPTURA.join(",")}
-              className="mt-1 block w-full text-[13px] text-subtle sm:text-[12px]"
-              onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
-            />
-            <p className="mt-1 text-[12px] text-subtle sm:text-[11px]">PNG, JPG o WEBP, hasta {Math.round(maxBytes / (1024 * 1024))} MB.</p>
+            {archivos.length < SUGERENCIA_MAX_ARCHIVOS && (
+              <input
+                id={idArchivo}
+                type="file"
+                multiple
+                accept={SUGERENCIA_TIPOS_CAPTURA.join(",")}
+                className="mt-1 block w-full text-[13px] text-subtle sm:text-[12px]"
+                onChange={(e) => {
+                  // Se suman a las ya elegidas (se pueden elegir de a una o varias juntas).
+                  const todos = [...archivos, ...Array.from(e.target.files ?? [])];
+                  setArchivos(todos.slice(0, SUGERENCIA_MAX_ARCHIVOS));
+                  setError(
+                    todos.length > SUGERENCIA_MAX_ARCHIVOS
+                      ? `Hasta ${SUGERENCIA_MAX_ARCHIVOS} capturas por mensaje: quedaron las primeras ${SUGERENCIA_MAX_ARCHIVOS}.`
+                      : null,
+                  );
+                  e.target.value = "";
+                }}
+              />
+            )}
+            {archivos.length > 0 && (
+              <ul className="mt-2 space-y-1" aria-label="Capturas elegidas">
+                {archivos.map((f, i) => (
+                  <li key={`${f.name}-${i}`} className="flex items-center justify-between gap-2 rounded-md border border-line px-2 py-1 text-[13px] text-ink">
+                    <span className="min-w-0 truncate">{f.name || `Captura ${i + 1}`}</span>
+                    <button
+                      type="button"
+                      onClick={() => setArchivos((antes) => antes.filter((_, j) => j !== i))}
+                      className="shrink-0 text-[12px] font-medium text-subtle hover:text-brand-fg [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:px-2"
+                      aria-label={`Quitar ${f.name || `captura ${i + 1}`}`}
+                    >
+                      Quitar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-1 text-[12px] text-subtle sm:text-[11px]">
+              Hasta {SUGERENCIA_MAX_ARCHIVOS} imágenes PNG, JPG o WEBP, de hasta {Math.round(maxBytes / (1024 * 1024))} MB cada una.
+            </p>
           </div>
           {error && (
             <p role="alert" className="text-[13px] text-rojo-600">
