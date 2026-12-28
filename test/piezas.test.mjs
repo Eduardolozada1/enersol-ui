@@ -29,6 +29,7 @@ import {
   rutasMensajes,
   safeHref,
   textoContador,
+  imagenesPegadas,
   validarSugerencia,
 } from "../dist/index.js";
 
@@ -216,6 +217,17 @@ test("validarSugerencia: varias capturas, hasta 5 y 10 MB entre todas", () => {
     validarSugerencia({ descripcion: "Anda lento", capturas: [png(4 * MB, "a"), png(4 * MB, "b"), png(3 * MB, "c")] }),
     "Las capturas juntas pesan más de 10 MB.",
   );
+});
+
+test("imagenesPegadas: numera las capturas del portapapeles y deja pasar el texto", () => {
+  const foto = (type) => new File(["x"], "image.png", { type });
+  const pegadas = imagenesPegadas({ files: [foto("image/png"), foto("image/jpeg")], types: ["Files"] }, 3);
+  assert.deepEqual(pegadas.map((f) => [f.name, f.type]), [["Captura pegada 3.png", "image/png"], ["Captura pegada 4.jpg", "image/jpeg"]]);
+  // un PDF o un formato que el Hub no acepta no se suma
+  assert.deepEqual(imagenesPegadas({ files: [foto("application/pdf"), foto("image/tiff")], types: ["Files"] }), []);
+  // celdas de Excel: traen el texto y su foto; vale el texto
+  assert.deepEqual(imagenesPegadas({ files: [foto("image/png")], types: ["text/plain", "text/html", "Files"] }), []);
+  assert.deepEqual(imagenesPegadas(null), []);
 });
 
 test("SugerenciaBoton: botón del encabezado y fila del menú ☰", () => {

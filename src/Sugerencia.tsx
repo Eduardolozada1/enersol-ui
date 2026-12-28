@@ -76,6 +76,22 @@ export function validarSugerencia(
   return null;
 }
 
+type Portapapeles = { files?: ArrayLike<File> | null; types?: readonly string[] | null } | null | undefined;
+
+/** Las imágenes que trae el portapapeles (captura de pantalla con «Impr Pant» o Win + Shift + S, o una
+ *  imagen copiada). El navegador las llama a todas «image.png»: se numeran desde `desde` para distinguirlas.
+ *  Vacío si se pegó texto, también el de Excel o Word, que viene con su foto: ese sigue su camino normal al
+ *  cuadro de descripción. */
+export function imagenesPegadas(portapapeles: Portapapeles, desde = 1): File[] {
+  if (portapapeles?.types?.includes("text/plain")) return [];
+  return Array.from(portapapeles?.files ?? [])
+    .filter((f) => (SUGERENCIA_TIPOS_CAPTURA as readonly string[]).includes(f.type))
+    .map((f, i) => {
+      const extension = f.type === "image/jpeg" ? "jpg" : f.type.replace("image/", "");
+      return new File([f], `Captura pegada ${desde + i}.${extension}`, { type: f.type });
+    });
+}
+
 function leerComoBase64(f: Blob): Promise<string> {
   return new Promise((res, rej) => {
     const r = new FileReader();
@@ -176,6 +192,30 @@ export function SugerenciaModal({
     setBusy(false);
   }, [open]);
 
+  /** Se suman a las ya elegidas, hasta el tope. */
+  function sumar(nuevas: File[]) {
+    const todos = [...archivos, ...nuevas];
+    setArchivos(todos.slice(0, SUGERENCIA_MAX_ARCHIVOS));
+    setError(
+      todos.length > SUGERENCIA_MAX_ARCHIVOS
+        ? `Hasta ${SUGERENCIA_MAX_ARCHIVOS} capturas por mensaje: quedaron las primeras ${SUGERENCIA_MAX_ARCHIVOS}.`
+        : null,
+    );
+  }
+
+  // Ctrl+V con una captura, esté donde esté el cursor (pedido de Robert Valencia, 25/12/2026).
+  useEffect(() => {
+    if (!open || listo || busy) return;
+    const alPegar = (e: ClipboardEvent) => {
+      const imagenes = imagenesPegadas(e.clipboardData, archivos.length + 1);
+      if (!imagenes.length) return;
+      e.preventDefault();
+      sumar(imagenes);
+    };
+    document.addEventListener("paste", alPegar);
+    return () => document.removeEventListener("paste", alPegar);
+  }, [open, listo, busy, archivos]);
+
   async function enviar() {
     if (busy) return;
     const problema = validarSugerencia({ descripcion, capturas: archivos }, maxBytes);
@@ -260,14 +300,7 @@ export function SugerenciaModal({
                 accept={SUGERENCIA_TIPOS_CAPTURA.join(",")}
                 className="mt-1 block w-full text-[13px] text-subtle sm:text-[12px]"
                 onChange={(e) => {
-                  // Se suman a las ya elegidas (se pueden elegir de a una o varias juntas).
-                  const todos = [...archivos, ...Array.from(e.target.files ?? [])];
-                  setArchivos(todos.slice(0, SUGERENCIA_MAX_ARCHIVOS));
-                  setError(
-                    todos.length > SUGERENCIA_MAX_ARCHIVOS
-                      ? `Hasta ${SUGERENCIA_MAX_ARCHIVOS} capturas por mensaje: quedaron las primeras ${SUGERENCIA_MAX_ARCHIVOS}.`
-                      : null,
-                  );
+                  sumar(Array.from(e.target.files ?? []));
                   e.target.value = "";
                 }}
               />
@@ -290,7 +323,7 @@ export function SugerenciaModal({
               </ul>
             )}
             <p className="mt-1 text-[12px] text-subtle sm:text-[11px]">
-              Hasta {SUGERENCIA_MAX_ARCHIVOS} imágenes PNG, JPG o WEBP, de hasta {Math.round(maxBytes / (1024 * 1024))} MB cada una.
+              Podés pegarlas con Ctrl+V. Hasta {SUGERENCIA_MAX_ARCHIVOS} imágenes PNG, JPG o WEBP, de hasta {Math.round(maxBytes / (1024 * 1024))} MB cada una.
             </p>
           </div>
           {error && (
