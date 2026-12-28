@@ -586,6 +586,15 @@ declare function validarSugerencia(datos: {
     captura?: ArchivoAValidar | null;
     capturas?: ArchivoAValidar[] | null;
 }, maxBytes?: number): string | null;
+type Portapapeles = {
+    files?: ArrayLike<File> | null;
+    types?: readonly string[] | null;
+} | null | undefined;
+/** Las imágenes que trae el portapapeles (captura de pantalla con «Impr Pant» o Win + Shift + S, o una
+ *  imagen copiada). El navegador las llama a todas «image.png»: se numeran desde `desde` para distinguirlas.
+ *  Vacío si se pegó texto, también el de Excel o Word, que viene con su foto: ese sigue su camino normal al
+ *  cuadro de descripción. */
+declare function imagenesPegadas(portapapeles: Portapapeles, desde?: number): File[];
 type SugerenciaEnviar = (payload: SugerenciaPayload) => unknown;
 /** Botón «💡 Mejoras» + su modal. `variante="boton"` va en el encabezado de escritorio;
  *  `variante="menu"` es la fila del menú ☰ del celular («💡 Mejoras y errores», 48 px). */
@@ -688,4 +697,4 @@ declare function GuiaBoton({ variante, className, ocultarEn, open: openProp, onO
     sinBoton?: boolean;
 }): react.JSX.Element | null;
 
-export { AppHeader, type AppHeaderBreakpoint, type AppHeaderIndicador, type AppHeaderItem, type AppHeaderLinkProps, AppsMenu, Badge, type BadgeTone, Button, type ButtonSize, type ButtonVariant, Card, CardBody, CardHeader, CenteredSpinner, CollapsibleCard, type Column, ConfirmDialog, type ConfirmOptions, type ConfirmReason, type ConfirmResult, type ConfirmTone, DOMINIO_ENERSOL, DataTable, EVENTO_ABRIR_MENSAJES, EmptyState, type ErrorPantalla, type Guia, GuiaBoton, GuiaContenido, GuiaPanel, type GuiaPanelProps, HUB_URL, IconoGuia, Input, Logo, type LogoVariant, MODULOS_ENERSOL, type MensajesApi, type MensajesHilo, type MensajesMensaje, type MensajesPersona, MessagesBell, type MessagesBellProps, MobileMenu, MobileMenuSection, Modal, type ModuloEnersol, PageHeader, Pagination, type PaginationRange, type ReporteErrores, type ReporteErroresOpciones, SUGERENCIA_MAX_ARCHIVOS, SUGERENCIA_MAX_BYTES, SUGERENCIA_MAX_TOTAL, SUGERENCIA_TIPOS_CAPTURA, Select, type SondeoOpciones, Spinner, type SugerenciaAdjunto, SugerenciaBoton, type SugerenciaEnviar, SugerenciaModal, type SugerenciaPayload, type SugerenciaTipo, accesosDelMenu, accesosDelTicket, accesosGuardados, cn, conNegritas, crearReporteErrores, destinoSeguro, groupAppHeaderItems, guardarAccesosDelTicket, guiasPorRuta, iniciarSondeo, instalarReporteErrores, isAppHeaderItemActive, mobileMenuItemClass, modulosVisibles, normalizarRuta, olvidarAccesos, paginationRange, partirNegritas, rutaEmpieza, rutaInterna, rutasMensajes, safeHref, textoContador, useConfirm, useSondeo, validarSugerencia };
+export { AppHeader, type AppHeaderBreakpoint, type AppHeaderIndicador, type AppHeaderItem, type AppHeaderLinkProps, AppsMenu, Badge, type BadgeTone, Button, type ButtonSize, type ButtonVariant, Card, CardBody, CardHeader, CenteredSpinner, CollapsibleCard, type Column, ConfirmDialog, type ConfirmOptions, type ConfirmReason, type ConfirmResult, type ConfirmTone, DOMINIO_ENERSOL, DataTable, EVENTO_ABRIR_MENSAJES, EmptyState, type ErrorPantalla, type Guia, GuiaBoton, GuiaContenido, GuiaPanel, type GuiaPanelProps, HUB_URL, IconoGuia, Input, Logo, type LogoVariant, MODULOS_ENERSOL, type MensajesApi, type MensajesHilo, type MensajesMensaje, type MensajesPersona, MessagesBell, type MessagesBellProps, MobileMenu, MobileMenuSection, Modal, type ModuloEnersol, PageHeader, Pagination, type PaginationRange, type ReporteErrores, type ReporteErroresOpciones, SUGERENCIA_MAX_ARCHIVOS, SUGERENCIA_MAX_BYTES, SUGERENCIA_MAX_TOTAL, SUGERENCIA_TIPOS_CAPTURA, Select, type SondeoOpciones, Spinner, type SugerenciaAdjunto, SugerenciaBoton, type SugerenciaEnviar, SugerenciaModal, type SugerenciaPayload, type SugerenciaTipo, accesosDelMenu, accesosDelTicket, accesosGuardados, cn, conNegritas, crearReporteErrores, destinoSeguro, groupAppHeaderItems, guardarAccesosDelTicket, guiasPorRuta, imagenesPegadas, iniciarSondeo, instalarReporteErrores, isAppHeaderItemActive, mobileMenuItemClass, modulosVisibles, normalizarRuta, olvidarAccesos, paginationRange, partirNegritas, rutaEmpieza, rutaInterna, rutasMensajes, safeHref, textoContador, useConfirm, useSondeo, validarSugerencia };

@@ -1821,6 +1821,13 @@ function validarSugerencia(datos, maxBytes = SUGERENCIA_MAX_BYTES) {
   }
   return null;
 }
+function imagenesPegadas(portapapeles, desde = 1) {
+  if (portapapeles?.types?.includes("text/plain")) return [];
+  return Array.from(portapapeles?.files ?? []).filter((f) => SUGERENCIA_TIPOS_CAPTURA.includes(f.type)).map((f, i) => {
+    const extension = f.type === "image/jpeg" ? "jpg" : f.type.replace("image/", "");
+    return new File([f], `Captura pegada ${desde + i}.${extension}`, { type: f.type });
+  });
+}
 function leerComoBase64(f) {
   return new Promise((res, rej) => {
     const r = new FileReader();
@@ -1897,6 +1904,24 @@ function SugerenciaModal({
     setListo(false);
     setBusy(false);
   }, [open]);
+  function sumar(nuevas) {
+    const todos = [...archivos, ...nuevas];
+    setArchivos(todos.slice(0, SUGERENCIA_MAX_ARCHIVOS));
+    setError(
+      todos.length > SUGERENCIA_MAX_ARCHIVOS ? `Hasta ${SUGERENCIA_MAX_ARCHIVOS} capturas por mensaje: quedaron las primeras ${SUGERENCIA_MAX_ARCHIVOS}.` : null
+    );
+  }
+  useEffect(() => {
+    if (!open || listo || busy) return;
+    const alPegar = (e) => {
+      const imagenes = imagenesPegadas(e.clipboardData, archivos.length + 1);
+      if (!imagenes.length) return;
+      e.preventDefault();
+      sumar(imagenes);
+    };
+    document.addEventListener("paste", alPegar);
+    return () => document.removeEventListener("paste", alPegar);
+  }, [open, listo, busy, archivos]);
   async function enviar() {
     if (busy) return;
     const problema = validarSugerencia({ descripcion, capturas: archivos }, maxBytes);
@@ -1969,11 +1994,7 @@ function SugerenciaModal({
           accept: SUGERENCIA_TIPOS_CAPTURA.join(","),
           className: "mt-1 block w-full text-[13px] text-subtle sm:text-[12px]",
           onChange: (e) => {
-            const todos = [...archivos, ...Array.from(e.target.files ?? [])];
-            setArchivos(todos.slice(0, SUGERENCIA_MAX_ARCHIVOS));
-            setError(
-              todos.length > SUGERENCIA_MAX_ARCHIVOS ? `Hasta ${SUGERENCIA_MAX_ARCHIVOS} capturas por mensaje: quedaron las primeras ${SUGERENCIA_MAX_ARCHIVOS}.` : null
-            );
+            sumar(Array.from(e.target.files ?? []));
             e.target.value = "";
           }
         }
@@ -1992,7 +2013,7 @@ function SugerenciaModal({
         )
       ] }, `${f.name}-${i}`)) }),
       /* @__PURE__ */ jsxs("p", { className: "mt-1 text-[12px] text-subtle sm:text-[11px]", children: [
-        "Hasta ",
+        "Pod\xE9s pegarlas con Ctrl+V. Hasta ",
         SUGERENCIA_MAX_ARCHIVOS,
         " im\xE1genes PNG, JPG o WEBP, de hasta ",
         Math.round(maxBytes / (1024 * 1024)),
@@ -2209,4 +2230,4 @@ function GuiaBoton({
   ] });
 }
 
-export { AppHeader, AppsMenu, Badge, Button, Card, CardBody, CardHeader, CenteredSpinner, CollapsibleCard, ConfirmDialog, DOMINIO_ENERSOL, DataTable, EVENTO_ABRIR_MENSAJES, EmptyState, GuiaBoton, GuiaContenido, GuiaPanel, HUB_URL, IconoGuia, Input, Logo, MODULOS_ENERSOL, MessagesBell, MobileMenu, MobileMenuSection, Modal, PageHeader, Pagination, SUGERENCIA_MAX_ARCHIVOS, SUGERENCIA_MAX_BYTES, SUGERENCIA_MAX_TOTAL, SUGERENCIA_TIPOS_CAPTURA, Select, Spinner, SugerenciaBoton, SugerenciaModal, accesosDelMenu, accesosDelTicket, accesosGuardados, cn, conNegritas, crearReporteErrores, destinoSeguro, groupAppHeaderItems, guardarAccesosDelTicket, guiasPorRuta, iniciarSondeo, instalarReporteErrores, isAppHeaderItemActive, mobileMenuItemClass, modulosVisibles, normalizarRuta, olvidarAccesos, paginationRange, partirNegritas, rutaEmpieza, rutaInterna, rutasMensajes, safeHref, textoContador, useConfirm, useSondeo, validarSugerencia };
+export { AppHeader, AppsMenu, Badge, Button, Card, CardBody, CardHeader, CenteredSpinner, CollapsibleCard, ConfirmDialog, DOMINIO_ENERSOL, DataTable, EVENTO_ABRIR_MENSAJES, EmptyState, GuiaBoton, GuiaContenido, GuiaPanel, HUB_URL, IconoGuia, Input, Logo, MODULOS_ENERSOL, MessagesBell, MobileMenu, MobileMenuSection, Modal, PageHeader, Pagination, SUGERENCIA_MAX_ARCHIVOS, SUGERENCIA_MAX_BYTES, SUGERENCIA_MAX_TOTAL, SUGERENCIA_TIPOS_CAPTURA, Select, Spinner, SugerenciaBoton, SugerenciaModal, accesosDelMenu, accesosDelTicket, accesosGuardados, cn, conNegritas, crearReporteErrores, destinoSeguro, groupAppHeaderItems, guardarAccesosDelTicket, guiasPorRuta, imagenesPegadas, iniciarSondeo, instalarReporteErrores, isAppHeaderItemActive, mobileMenuItemClass, modulosVisibles, normalizarRuta, olvidarAccesos, paginationRange, partirNegritas, rutaEmpieza, rutaInterna, rutasMensajes, safeHref, textoContador, useConfirm, useSondeo, validarSugerencia };

@@ -42,6 +42,7 @@ export {
   SUGERENCIA_TIPOS_CAPTURA,
   SugerenciaBoton,
   SugerenciaModal,
+  imagenesPegadas,
   validarSugerencia,
 } from "./Sugerencia";
 export type { SugerenciaAdjunto, SugerenciaEnviar, SugerenciaPayload, SugerenciaTipo } from "./Sugerencia";

@@ -3,6 +3,17 @@
 Cada versión se publica con su etiqueta (`vX.Y.Z`); los módulos la adoptan subiendo la
 etiqueta en su `package.json`. Detalle y ejemplos de uso en el README.
 
+## 0.9.0 — 28/12/2026
+
+Aditivo: «💡 Mejoras» acepta capturas pegadas con **Ctrl+V** (pedido de Robert Valencia, 25/12/2026: «no se puede
+copiar captura de pantalla»).
+
+- `SugerenciaModal`: con el cuadro abierto, pegar una captura la suma a la lista, esté donde esté el cursor. Se
+  llaman «Captura pegada 1.png», «Captura pegada 2.png»… y cuentan para el tope de 5. Pegar texto (también el de Excel
+  o Word, que viene con su foto) sigue yendo a la descripción.
+- Nuevo `imagenesPegadas(portapapeles, desde)`. El payload no cambia.
+- `npm test`: 1 prueba nueva.
+
 ## 0.8.0 — 21/12/2026
 
 Aditivo: «💡 Mejoras» acepta varias capturas por mensaje (pedido de Carlos Laime: «que se puedan
